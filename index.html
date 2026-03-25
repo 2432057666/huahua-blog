@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>花花的个人博客</title>
+  <style>
+    /* ===== 全局重置 ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050510;
+      --surface: rgba(12, 12, 30, 0.6);
+      --border: rgba(255,255,255,0.08);
+      --text: #e8e8f0;
+      --muted: #8888aa;
+      --accent: #7c6fff;
+      --accent2: #ff6fcf;
+      --accent3: #6fffcf;
+      --glass: rgba(255,255,255,0.04);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'SF Pro Display', -apple-system, sans-serif;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* ===== 着色器画布 ===== */
+    #shader-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ===== 内容层 ===== */
+    .content {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ===== 导航栏 ===== */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      backdrop-filter: blur(20px);
+      background: rgba(5,5,16,0.5);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-size: 1.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.3s;
+      letter-spacing: 0.3px;
+    }
+
+    .nav-links a:hover { color: var(--accent); }
+
+    /* ===== Hero 区域 ===== */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 6rem 2rem 4rem;
+      position: relative;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(124,111,255,0.3);
+      background: rgba(124,111,255,0.08);
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-bottom: 2rem;
+      animation: fadeUp 0.8s ease-out both;
+    }
+
+    .hero-badge .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
+
+    .hero h1 {
+      font-size: clamp(3rem, 8vw, 6rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -2px;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.8s 0.15s ease-out both;
+    }
+
+    .hero h1 .gradient-text {
+      background: linear-gradient(135deg, #7c6fff 0%, #ff6fcf 50%, #ff9f6f 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-size: 200% 200%;
+      animation: gradientShift 4s ease infinite;
+    }
+
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    .hero-desc {
+      max-width: 560px;
+      color: var(--muted);
+      font-size: 1.1rem;
+      margin-bottom: 2.5rem;
+      animation: fadeUp 0.8s 0.3s ease-out both;
+    }
+
+    .hero-cta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp 0.8s 0.45s ease-out both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.75rem;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      box-shadow: 0 0 30px rgba(124,111,255,0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 50px rgba(124,111,255,0.5);
+    }
+
+    .btn-ghost {
+      background: var(--glass);
+      color: var(--text);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ===== 技能标签 ===== */
+    .skills-row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 3rem;
+      animation: fadeUp 0.8s 0.6s ease-out both;
+    }
+
+    .skill-tag {
+      padding: 0.3rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      font-size: 0.8rem;
+      color: var(--muted);
+      backdrop-filter: blur(10px);
+    }
+
+    /* ===== 文章区域 ===== */
+    .section {
+      padding: 5rem 2rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+    }
+
+    .section-title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      letter-spacing: -1px;
+      margin-bottom: 3rem;
+    }
+
+    .posts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .post-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 1.75rem;
+      text-decoration: none;
+      color: inherit;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(20px);
+    }
+
+    .post-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(124,111,255,0.5), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .post-card:hover {
+      border-color: rgba(124,111,255,0.3);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3), 0 0 40px rgba(124,111,255,0.05);
+    }
+
+    .post-card:hover::before { opacity: 1; }
+
+    .post-meta {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .post-date { font-size: 0.8rem; color: var(--muted); }
+
+    .post-tag {
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      background: rgba(124,111,255,0.15);
+      border: 1px solid rgba(124,111,255,0.2);
+      font-size: 0.7rem;
+      color: var(--accent);
+    }
+
+    .post-card h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 0.75rem;
+    }
+
+    .post-card p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .post-arrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      margin-top: 1rem;
+      font-size: 0.85rem;
+      color: var(--accent);
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: all 0.3s;
+    }
+
+    .post-card:hover .post-arrow {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* ===== 关于区域 ===== */
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: center;
+    }
+
+    .about-avatar {
+      width: 200px;
+      height: 200px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 4rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 20px 60px rgba(124,111,255,0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .about-avatar::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 20px;
+      background: var(--bg);
+      opacity: 0.3;
+    }
+
+    .about-name {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .about-bio {
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .about-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .stat-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      text-align: center;
+      backdrop-filter: blur(10px);
+    }
+
+    .stat-num {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .social-links {
+      display: flex;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .social-link {
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 1.1rem;
+      transition: all 0.3s;
+    }
+
+    .social-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    /* ===== 页脚 ===== */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    /* ===== 滚动动画 ===== */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ===== 响应式 ===== */
+    @media (max-width: 768px) {
+      .about-grid { grid-template-columns: 1fr; gap: 2rem; }
+      .nav-links { display: none; }
+      .posts-grid { grid-template-columns: 1fr; }
+      .about-stats { grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+    }
+
+    /* ===== 背景渐变叠加 ===== */
+    .hero::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 200px;
+      background: linear-gradient(transparent, var(--bg));
+      pointer-events: none;
+    }
+
+    /* ===== 装饰线 ===== */
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+
+<!-- GLSL 着色器背景 -->
+<canvas id="shader-canvas"></canvas>
+
+<!-- 导航 -->
+<nav>
+  <div class="nav-logo">Huā Huā's Blog</div>
+  <ul class="nav-links">
+    <li><a href="#posts">文章</a></li>
+    <li><a href="#about">关于</a></li>
+    <li><a href="#contact">联系</a></li>
+  </ul>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-badge">
+    <span class="dot"></span>
+    全栈开发者 & AI 探索者
+  </div>
+  <h1>
+    你好，我叫<br/>
+    <span class="gradient-text">花花</span>
+  </h1>
+  <p class="hero-desc">
+    热爱技术，专注前端工程化与 AI Agent 方向。
+    在这里分享学习笔记、项目实践与生活思考。
+  </p>
+  <div class="hero-cta">
+    <a href="#posts" class="btn btn-primary">
+      阅读文章
+    </a>
+    <a href="#about" class="btn btn-ghost">
+      了解更多
+    </a>
+  </div>
+
+  <div class="skills-row">
+    <span class="skill-tag">React</span>
+    <span class="skill-tag">TypeScript</span>
+    <span class="skill-tag">Node.js</span>
+    <span class="skill-tag">AI Agent</span>
+    <span class="skill-tag">WebGL</span>
+    <span class="skill-tag">Tailwind CSS</span>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- 文章列表 -->
+<section class="section" id="posts">
+  <div class="section-label">writing</div>
+  <h2 class="section-title reveal">最新文章</h2>
+
+  <div class="posts-grid">
+    <a href="#" class="post-card reveal">
+      <div class="post-meta">
+        <span class="post-date">2026-03-20</span>
+        <span class="post-tag">AI</span>
+      </div>
+      <h3>OpenClaw 技能系统初探：打造你的专属 AI 助手</h3>
+      <p>深入解析 OpenClaw 的 Skill 架构，通过实际案例展示如何构建可复用的 AI 工作流。</p>
+      <div class="post-arrow">阅读全文 →</div>
+    </a>
+
+    <a href="#" class="post-card reveal">
+      <div class="post-meta">
+        <span class="post-date">2026-03-15</span>
+        <span class="post-tag">前端</span>
+      </div>
+      <h3>React 19 + Next.js 15 开发体验：有哪些值得关注的变化</h3>
+      <p>从 Hooks 改进到 Server Components，梳理新版本最核心的能力升级与迁移注意事项。</p>
+      <div class="post-arrow">阅读全文 →</div>
+    </a>
+
+    <a href="#" class="post-card reveal">
+      <div class="post-meta">
+        <span class="post-date">2026-03-08</span>
+        <span class="post-tag">图形</span>
+      </div>
+      <h3>GLSL 着色器入门：用 SDF 建模创建 3D 场景</h3>
+      <p>从光线步进算法开始，一步一步构建一个可交互的 3D 场景，包含软阴影与环境光照。</p>
+      <div class="post-arrow">阅读全文 →</div>
+    </a>
+
+    <a href="#" class="post-card reveal">
+      <div class="post-meta">
+        <span class="post-date">2026-02-28</span>
+        <span class="post-tag">工具</span>
+      </div>
+      <h3>10 个提升效率的 CLI 工具，让开发流程飞起来</h3>
+      <p>从文件检索到 API 调试，这些命令行工具深深改变了我日常的开发体验。</p>
+      <div class="post-arrow">阅读全文 →</div>
+    </a>
+
+    <a href="#" class="post-card reveal">
+      <div class="post-meta">
+        <span class="post-date">2026-02-15</span>
+        <span class="post-tag">AI</span>
+      </div>
+      <h3>AI 编程实战：用 Cursor 配合 OpenClaw 做产品级开发</h3>
+      <p>结合 Agent 协作与传统 IDE 的优势，探索 AI 辅助编程的最佳工作流。</p>
+      <div class="post-arrow">阅读全文 →</div>
+    </a>
+
+    <a href="#" class="post-card reveal">
+      <div class="post-meta">
+        <span class="post-date">2026-02-01</span>
+        <span class="post-tag">架构</span>
+      </div>
+      <h3>从零设计一个多模态 AI 对话系统：架构与踩坑记录</h3>
+      <p>整合 TTS、ASR、大语言模型与实时通信，一条完整的工程化路径总结。</p>
+      <div class="post-arrow">阅读全文 →</div>
+    </a>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- 关于 -->
+<section class="section" id="about">
+  <div class="section-label">about</div>
+  <h2 class="section-title reveal">关于我</h2>
+
+  <div class="about-grid reveal">
+    <div>
+      <div class="about-avatar">🌸</div>
+      <h3 class="about-name">花花</h3>
+      <p class="about-bio">
+        全栈开发工程师，目前主要关注 AI Agent、前端工程化与创意编程。
+        业余时间喜欢折腾 Shader、写开源项目，以及探索各种新技术。
+        坚信好的工具能放大人的创造力。
+      </p>
+      <div class="social-links">
+        <a href="#" class="social-link" title="GitHub">GH</a>
+        <a href="#" class="social-link" title="Twitter/X">𝕏</a>
+        <a href="#" class="social-link" title="Email">@</a>
+      </div>
+    </div>
+
+    <div>
+      <div class="about-stats">
+        <div class="stat-card">
+          <div class="stat-num">42</div>
+          <div class="stat-label">开源项目</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">28</div>
+          <div class="stat-label">文章</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">3+</div>
+          <div class="stat-label">年经验</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- 页脚 -->
+<footer id="contact">
+  <p>© 2026 花花的个人博客 · 用 ❤️ 和 AI 构建</p>
+</footer>
+
+<!-- ========== GLSL 着色器脚本 ========== -->
+<script id="fragmentShader" type="x-shader/x-fragment">
+precision mediump float;
+uniform float u_time;
+uniform vec2 u_resolution;
+uniform float u_mouseX;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash(i);
+  float b = hash(i + vec2(1.0, 0.0));
+  float c = hash(i + vec2(0.0, 1.0));
+  float d = hash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  vec2 shift = vec2(100.0);
+  mat2 rot = mat2(cos(0.5), sin(0.5), -sin(0.5), cos(0.5));
+  for (int i = 0; i < 5; i++) {
+    v += a * noise(p);
+    p = rot * p * 2.0 + shift;
+    a *= 0.5;
+  }
+  return v;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+  float aspect = u_resolution.x / u_resolution.y;
+  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  float t = u_time * 0.15;
+
+  // 旋转扭曲
+  float angle = fbm(p * 1.5 + t) * 6.28;
+  mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
+  p = rot * p;
+
+  // 多层噪声
+  float f1 = fbm(p * 1.8 + t);
+  float f2 = fbm(p * 3.6 - t * 0.7 + f1);
+  float f3 = fbm(p * 7.2 + t * 0.4 + f2 * 0.5);
+
+  // 颜色渐变
+  vec3 col1 = vec3(0.02, 0.01, 0.08);  // 深紫蓝
+  vec3 col2 = vec3(0.08, 0.02, 0.18);  // 深紫
+  vec3 col3 = vec3(0.02, 0.05, 0.15); // 深蓝
+  vec3 col4 = vec3(0.06, 0.01, 0.12); // 深粉紫
+  vec3 col5 = vec3(0.0, 0.04, 0.1);   // 深青
+
+  vec3 color = mix(col1, col2, f1);
+  color = mix(color, col3, f2 * 0.5);
+  color = mix(color, col4, f3 * 0.3);
+
+  // 紫色光晕
+  float glow = pow(f1 * f2, 2.0) * 1.5;
+  color += glow * vec3(0.4, 0.2, 1.0);
+
+  // 青色光点
+  float spark = smoothstep(0.7, 0.9, f3) * pow(f1, 3.0);
+  color += spark * vec3(0.3, 1.0, 0.8);
+
+  // 粉色光晕
+  float pink = pow(f2 * f1, 2.5) * 0.8;
+  color += pink * vec3(1.0, 0.3, 0.7);
+
+  // 边缘暗化
+  float vign = 1.0 - length((uv - 0.5) * 1.6);
+  vign = smoothstep(0.0, 1.0, vign);
+  color *= vign * 0.7 + 0.3;
+
+  gl_FragColor = vec4(color, 1.0);
+}
+</script>
+
+<script>
+(function() {
+  const canvas = document.getElementById('shader-canvas');
+  const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const vsSource = `
+    attribute vec2 a_position;
+    void main() {
+      gl_Position = vec4(a_position, 0.0, 1.0);
+    }
+  `;
+
+  const fsSource = document.getElementById('fragmentShader').textContent;
+
+  function createShader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    return s;
+  }
+
+  const vs = createShader(gl.VERTEX_SHADER, vsSource);
+  const fs = createShader(gl.FRAGMENT_SHADER, fsSource);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'a_position');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  const uTime = gl.getUniformLocation(prog, 'u_time');
+  const uRes = gl.getUniformLocation(prog, 'u_resolution');
+  const uMouse = gl.getUniformLocation(prog, 'u_mouseX');
+
+  let startTime = Date.now();
+  let mouseX = 0;
+  document.addEventListener('mousemove', e => { mouseX = e.clientX; });
+
+  function render() {
+    const t = (Date.now() - startTime) * 0.001;
+    gl.uniform1f(uTime, t);
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uMouse, mouseX / canvas.width);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    requestAnimationFrame(render);
+  }
+  render();
+})();
+
+// 滚动动画
+const observer = new IntersectionObserver(
+  entries => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }),
+  { threshold: 0.1 }
+);
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+
+</body>
+</html>
